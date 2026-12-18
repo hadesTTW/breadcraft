@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mommydle</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100vh; height: 100dvh; overflow: hidden; }
+  body {
+    touch-action: manipulation; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+    font-family: Georgia, serif;
+    color: #4a2c3a;
+    background: radial-gradient(ellipse at 50% 25%, #fff4ec 0%, #ffe9e6 45%, #ffd9e3 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  main {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(0.6rem, 2.5vh, 1.4rem);
+    text-align: center;
+    padding: 1rem;
+  }
+  h1 {
+    font-size: clamp(3rem, 12vw, 6.5rem);
+    color: #e0577f;
+    letter-spacing: 0.02em;
+    text-shadow: 0 4px 0 #fff, 0 10px 24px rgba(224, 87, 127, 0.35);
+  }
+  .byline {
+    font-style: italic;
+    font-size: clamp(1.2rem, 4vw, 1.8rem);
+  }
+  .gif {
+    width: min(70vw, 320px);
+    max-height: 42vh; max-height: 42dvh;
+    object-fit: cover;
+    border-radius: 24px;
+    border: 6px solid #fff;
+    box-shadow: 0 12px 30px rgba(74, 44, 58, 0.18);
+  }
+  .play {
+    font-family: Georgia, serif;
+    font-size: 1.5rem;
+    color: #fff;
+    background: #e0577f;
+    border: none;
+    border-radius: 999px;
+    padding: 0.7rem 2.8rem;
+    cursor: pointer;
+    box-shadow: 0 6px 0 #b83d63;
+    transition: box-shadow 0.08s, transform 0.08s; touch-action: manipulation;
+  }
+  @media (max-height: 500px) {
+    main { gap: 0.4rem; }
+    h1 { font-size: clamp(2.2rem, 9vh, 3.2rem); }
+    .byline { font-size: 1.1rem; }
+    .gif { max-height: 38vh; max-height: 38dvh; width: auto; }
+    .play { font-size: 1.2rem; padding: 0.5rem 2.2rem; }
+  }
+  .play-wrap { animation: pulse 2s ease-in-out infinite; }
+  .play:active { transform: translateY(6px); box-shadow: 0 0 0 #b83d63; }
+  .play:focus-visible { outline: 3px solid #b83d63; outline-offset: 4px; }
+
+  .rise { opacity: 0; animation: rise 0.8s ease-out forwards; }
+  .d0 { animation-delay: 0.1s; }
+  .d1 { animation-delay: 0.4s; }
+  .d2 { animation-delay: 0.7s; }
+  .d3 { animation-delay: 1.0s; }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.06); }
+  }
+
+  #hearts { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .heart {
+    position: absolute;
+    bottom: -2rem;
+    pointer-events: none;
+    user-select: none;
+    animation: floatUp linear forwards;
+  }
+  @keyframes floatUp {
+    0%   { transform: translateY(0) rotate(var(--r0)); opacity: 0; }
+    10%  { opacity: 0.85; }
+    100% { transform: translateY(-110vh) rotate(var(--r1)); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+  <div id="hearts" aria-hidden="true"></div>
+  <main>
+    <h1 class="rise d0">Mommydle</h1>
+    <p class="byline rise d1">by Wirtwirt!</p>
+    <img class="gif rise d2" src="Wirtwirt.gif" alt="Wirtwirt">
+    <div class="rise d3"><div class="play-wrap">
+      <button class="play" onclick="location.href='game.html'">Play</button>
+    </div></div>
+  </main>
+<script>
+  const box = document.getElementById('hearts');
+  const pinks = ['#e0577f', '#f48fb1', '#ffb3c7', '#f06292', '#ffc1d3'];
+  function spawnHeart() {
+    const h = document.createElement('span');
+    h.className = 'heart';
+    h.textContent = '\u2665';
+    h.style.left = Math.random() * 100 + 'vw';
+    h.style.fontSize = (14 + Math.random() * 22) + 'px';
+    h.style.color = pinks[Math.floor(Math.random() * pinks.length)];
+    h.style.animationDuration = (7 + Math.random() * 5) + 's';
+    h.style.setProperty('--r0', (Math.random() * 30 - 15) + 'deg');
+    h.style.setProperty('--r1', (Math.random() * 60 - 30) + 'deg');
+    h.addEventListener('animationend', () => h.remove());
+    box.appendChild(h);
+  }
+  setInterval(spawnHeart, 900);
+  spawnHeart();
+</script>
+</body>
+</html>

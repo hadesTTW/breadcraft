@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mommydle</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+  body {
+    -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+    font-family: Georgia, serif;
+    color: #4a2c3a;
+    background: radial-gradient(ellipse at 50% 25%, #fff4ec 0%, #ffe9e6 45%, #ffd9e3 100%);
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  #app {
+    position: relative; z-index: 1;
+    height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: space-between;
+    padding: clamp(0.4rem, 2vh, 1.2rem) 6px clamp(0.4rem, 2vh, 1rem);
+    padding-bottom: max(clamp(0.4rem, 2vh, 1rem), env(safe-area-inset-bottom));
+  }
+  header { text-align: center; width: 100%; }
+  .top { display: flex; align-items: center; justify-content: space-between; max-width: 720px; margin: 0 auto; }
+  .brand { color: #e0577f; font-size: clamp(1.3rem, 3.5vw, 1.8rem); font-weight: bold; text-decoration: none;
+           text-shadow: 0 2px 0 #fff; }
+  .progress { font-size: clamp(0.95rem, 2.4vw, 1.15rem); font-style: italic; }
+  .dots { display: flex; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #e0577f; }
+  .dot.done { background: #e0577f; }
+  .dot.now { background: #ffb3c7; }
+  .question {
+    margin-top: clamp(0.5rem, 2.5vh, 1.4rem);
+    font-size: clamp(1.4rem, 4.2vw, 2.3rem);
+    line-height: 1.25;
+    max-width: 900px; margin-left: auto; margin-right: auto;
+  }
+  .msg { height: 1.6rem; margin-top: 0.4rem; font-size: 1.1rem; color: #b83d63; font-style: italic;
+         transition: opacity 0.3s; }
+
+  #board { display: flex; flex-direction: column; gap: clamp(6px, 1vh, 10px); align-items: center; }
+  .row { display: flex; gap: 8px; }
+  @media (max-width: 599px) { .row { gap: 4px; } }
+  .row.shake { animation: shake 0.45s; }
+  .gap { width: clamp(12px, 3vw, 28px); }
+  .tile {
+    width: var(--t); height: var(--t);
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--t) * 0.55); font-weight: bold;
+    background: #fffaf7; border: 3px solid #f3c4d2; border-radius: 14px;
+    text-transform: uppercase;
+    box-shadow: 0 3px 0 rgba(184, 61, 99, 0.15);
+  }
+  .tile.filled { border-color: #e0577f; animation: pop 0.12s; }
+  .tile.flip { animation: flip 0.5s ease forwards; }
+  .tile.correct { background: #8fb996; border-color: #6f9c77; color: #fff; }
+  .tile.present { background: #e9b949; border-color: #cf9f30; color: #fff; }
+  .tile.absent  { background: #b9b0b4; border-color: #a29a9e; color: #fff; }
+
+  #keyboard { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: clamp(5px, 1vh, 8px); }
+  .krow { display: flex; justify-content: center; gap: clamp(4px, 0.8vw, 7px); }
+  .key {
+    flex: 1; min-width: 0; padding: 0; max-width: 64px; height: clamp(42px, 7.5vh, 62px); height: clamp(42px, 7.5dvh, 62px);
+    font-family: Georgia, serif; font-size: clamp(1.05rem, 2.8vw, 1.45rem); font-weight: bold;
+    color: #4a2c3a; background: #fff; border: none; border-radius: 12px;
+    box-shadow: 0 4px 0 #e8b7c6; cursor: pointer; touch-action: manipulation;
+    transition: transform 0.06s, box-shadow 0.06s, background 0.3s;
+  }
+  .key:active { transform: translateY(4px); box-shadow: 0 0 0 #e8b7c6; }
+  .key.wide { flex: 1.7; max-width: 110px; font-size: clamp(0.85rem, 2.2vw, 1.1rem); }
+  .key.correct { background: #8fb996; color: #fff; box-shadow: 0 4px 0 #6f9c77; }
+  .key.present { background: #e9b949; color: #fff; box-shadow: 0 4px 0 #cf9f30; }
+  .key.absent  { background: #cfc7cb; color: #fff; box-shadow: 0 4px 0 #a29a9e; }
+
+  .btn {
+    font-family: Georgia, serif; font-size: 1.35rem; color: #fff;
+    background: #e0577f; border: none; border-radius: 999px;
+    padding: 0.65rem 2.4rem; cursor: pointer; box-shadow: 0 6px 0 #b83d63;
+    transition: transform 0.08s, box-shadow 0.08s; touch-action: manipulation;
+  }
+  .vwrap { position: relative; max-width: 100%; }
+  .vwrap .media { width: min(80vw, 640px); height: auto; object-fit: contain; background: #000; }
+  .sound {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    font-family: Georgia, serif; font-size: 1.1rem; color: #fff; white-space: nowrap;
+    background: rgba(184, 61, 99, 0.92); border: 2px solid #fff; border-radius: 999px;
+    padding: 0.55rem 1.3rem; cursor: pointer; touch-action: manipulation;
+    animation: soundPulse 1.6s ease-in-out infinite; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+  }
+  @keyframes soundPulse {
+    0%,100% { transform: translate(-50%, -50%) scale(1); }
+    50%     { transform: translate(-50%, -50%) scale(1.07); }
+  }
+  .btn:active { transform: translateY(6px); box-shadow: 0 0 0 #b83d63; }
+  .btn.alt { background: #fff; color: #b83d63; box-shadow: 0 6px 0 #e8b7c6; }
+
+  /* Overlay */
+  #overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(74, 44, 58, 0.35); backdrop-filter: blur(3px);
+  }
+  #overlay.show { display: flex; }
+  .card {
+    background: #fff9f5; border-radius: 28px; padding: clamp(1rem, 3vh, 1.8rem) clamp(1rem, 3vw, 2.2rem);
+    max-width: 94vw; max-height: 96vh; max-height: 96dvh; overflow-y: auto; text-align: center;
+    box-shadow: 0 20px 60px rgba(74, 44, 58, 0.3);
+    display: flex; flex-direction: column; align-items: center; gap: clamp(0.4rem, 1.6vh, 0.9rem);
+    animation: cardIn 0.45s cubic-bezier(.2,1.4,.4,1);
+    position: relative; overflow: hidden;
+  }
+  .card h2 { font-size: clamp(1.5rem, 4.5vw, 2.3rem); color: #e0577f; }
+  .card .kind { font-style: italic; font-size: 1.15rem; }
+  .card .answer { font-size: clamp(2rem, 7vw, 3.6rem); font-weight: bold; letter-spacing: 0.08em; color: #4a2c3a; }
+  .media {
+    max-width: min(82vw, 640px); max-height: 50vh; max-height: 50dvh;
+    border-radius: 24px; border: 6px solid #fff;
+    box-shadow: 0 12px 30px rgba(74, 44, 58, 0.18);
+    display: block;
+  }
+  .celebrate { width: min(80vw, 420px); height: min(40vh, 300px); position: relative;
+               border-radius: 24px; border: 6px solid #fff; overflow: hidden;
+               background: radial-gradient(circle, #fff4ec, #ffd9e3); display: flex; align-items: center; justify-content: center; }
+  .celebrate .big { font-size: clamp(3rem, 10vw, 5rem); color: #e0577f; font-weight: bold;
+                    text-shadow: 0 4px 0 #fff; animation: pulse 1.2s ease-in-out infinite; z-index: 1; }
+  .fall { position: absolute; top: -2rem; animation: fall linear forwards; pointer-events: none; }
+
+  /* Final screen */
+  #final { display: none; flex-direction: column; align-items: center; justify-content: center; gap: clamp(0.5rem, 2vh, 1rem);
+           height: 100%; text-align: center; position: relative; z-index: 1; padding: 1rem; }
+  #final h1 { font-size: clamp(2rem, 6vw, 3.6rem); color: #e0577f; text-shadow: 0 4px 0 #fff, 0 10px 24px rgba(224,87,127,.35); }
+  #final img { width: min(50vw, 220px); border-radius: 24px; border: 6px solid #fff; box-shadow: 0 12px 30px rgba(74,44,58,.18); }
+  .summary { list-style: none; font-size: clamp(1rem, 2.6vw, 1.25rem); line-height: 1.7; }
+  .summary b { color: #b83d63; letter-spacing: 0.05em; }
+  .buttons { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; margin-top: 0.4rem; }
+
+  /* Short screens (phones in landscape) */
+  @media (max-height: 500px) {
+    .question { margin-top: 0.2rem; font-size: clamp(1rem, 3.2vw, 1.4rem); }
+    .msg { height: 1.1rem; margin-top: 0.1rem; font-size: 0.9rem; }
+    .brand { font-size: 1.1rem; }
+    .key { height: 40px; }
+    #keyboard { gap: 4px; }
+    .card h2 { font-size: 1.3rem; }
+    .card .answer { font-size: 1.8rem; }
+    .media { max-height: 42vh; max-height: 42dvh; }
+    #final h1 { font-size: 1.6rem; }
+    #final img { width: 110px; }
+    .summary { line-height: 1.4; font-size: 0.95rem; }
+  }
+  @media (max-width: 420px) {
+    .sound { font-size: 0.95rem; padding: 0.45rem 0.9rem; }
+    .key.wide { font-size: 0.8rem; }
+    .dot { width: 9px; height: 9px; }
+  }
+
+  #hearts { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .heart { position: absolute; bottom: -2rem; pointer-events: none; animation: floatUp linear forwards; }
+
+  @keyframes floatUp {
+    0% { transform: translateY(0) rotate(var(--r0)); opacity: 0; }
+    10% { opacity: 0.6; }
+    100% { transform: translateY(-110vh) rotate(var(--r1)); opacity: 0; }
+  }
+  @keyframes fall {
+    0% { transform: translateY(0) rotate(0); opacity: 1; }
+    100% { transform: translateY(var(--dist)) rotate(var(--rot)); opacity: 0.2; }
+  }
+  @keyframes pop { 50% { transform: scale(1.1); } }
+  @keyframes flip {
+    0% { transform: rotateX(0); }
+    50% { transform: rotateX(90deg); }
+    100% { transform: rotateX(0); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); } 40% { transform: translateX(8px); }
+    60% { transform: translateX(-6px); } 80% { transform: translateX(6px); }
+  }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  @keyframes cardIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+</style>
+</head>
+<body>
+<div id="hearts" aria-hidden="true"></div>
+
+<div id="app">
+  <header>
+    <div class="top">
+      <a class="brand" href="index.html">Mommydle</a>
+      <span class="progress" id="progress"></span>
+      <div class="dots" id="dots"></div>
+    </div>
+    <div class="question" id="question"></div>
+    <div class="msg" id="msg"></div>
+  </header>
+  <div id="board"></div>
+  <div id="keyboard"></div>
+</div>
+
+<div id="final">
+  <h1>Thank you for playing Mommydle!</h1>
+  <img src="Wirtwirt.gif" alt="Wirtwirt">
+  <ul class="summary" id="summary"></ul>
+  <div class="buttons">
+    <button class="btn" id="againBtn">Play again</button>
+    <button class="btn alt" onclick="location.href='index.html'">Home</button>
+  </div>
+</div>
+
+<div id="overlay"><div class="card" id="card"></div></div>
+
+<script>
+// ===== Edit the rounds here =====
+// animation: a file in this folder (.gif / .webp / .mp4), or null for the built-in celebration.
+// File names must match the real files exactly (GitHub Pages is case-sensitive).
+// sound: false for a video with no audio track (hides the "Tap for sound" button).
+const ROUNDS = [
+  { question: "Where is Mommy from?",                              answer: "Hong Kong", animation: "HongKong.mp4" },
+  { question: "What friend did Mommy buy in Tokyo?",               answer: "Olaf",      animation: "Olaf.gif" },
+  { question: "What sitcom does Mommy like to watch?",             answer: "Seinfeld",  animation: "Seinfeld.gif" },
+  { question: "What Chinese soup does Mommy like to cook? (in English)", answer: "Congee", animation: "Congee.webp" },
+  { question: "Who is Mommy's favorite dog?",                      answer: "Paco",      animation: "Paco.mp4", sound: false },
+];
+const MAX_TRIES = 3;
+const STORE_KEY = "mommydle-progress-v1";
+// =================================
+
+const $ = id => document.getElementById(id);
+let state;      // { round, results: [{solved, tries}], guesses: [[...]] for current round }
+let current = ""; // letters typed in the active row
+let busy = false; // true while tiles flip or overlay is open
+
+function parseAnswer(ans) {
+  const up = ans.toUpperCase();
+  const letters = up.replace(/[^A-Z]/g, "");
+  const gaps = new Set(); // gap after letter index i
+  let count = 0;
+  for (const ch of up) {
+    if (/[A-Z]/.test(ch)) count++;
+    else if (ch === " " && count > 0) gaps.add(count - 1);
+  }
+  return { letters, gaps, display: up };
+}
+
+// Scoring: exact matches first, then present using remaining unused copies.
+function score(guess, answer) {
+  const res = Array(answer.length).fill("absent");
+  const left = {};
+  for (let i = 0; i < answer.length; i++) {
+    if (guess[i] === answer[i]) res[i] = "correct";
+    else left[answer[i]] = (left[answer[i]] || 0) + 1;
+  }
+  for (let i = 0; i < answer.length; i++) {
+    if (res[i] === "correct") continue;
+    if (left[guess[i]] > 0) { res[i] = "present"; left[guess[i]]--; }
+  }
+  return res;
+}
+window.mommydleScore = score; // handy for testing
+
+function save() { localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY));
+    if (s && Array.isArray(s.results) && Array.isArray(s.guesses) && s.round >= 0) return s;
+  } catch (e) {}
+  return null;
+}
+function fresh() { return { round: 0, results: [], guesses: [], pendingOverlay: false }; }
+
+// Fit tiles into the width and into the height left between the header and keyboard.
+function tileSize(n, hasGap) {
+  const W = Math.min(window.innerWidth, 900) - 16;
+  const gapPx = window.innerWidth < 600 ? 4 : 8;
+  const wordGap = hasGap ? Math.max(12, Math.min(28, window.innerWidth * 0.03)) + gapPx : 0;
+  const byWidth = (W - wordGap - gapPx * (n - 1)) / n;
+  const app = $("app");
+  const cs = getComputedStyle(app);
+  const free = app.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)
+             - document.querySelector("header").offsetHeight - $("keyboard").offsetHeight - 24;
+  const byHeight = (free - 2 * 8) / MAX_TRIES;
+  return Math.max(26, Math.min(78, byWidth, byHeight));
+}
+function sizeBoard() {
+  if (state.round >= ROUNDS.length) return;
+  const p = parseAnswer(ROUNDS[state.round].answer);
+  $("board").style.setProperty("--t", tileSize(p.letters.length, p.gaps.size > 0) + "px");
+}
+
+function buildBoard() {
+  const r = ROUNDS[state.round];
+  const { letters, gaps } = parseAnswer(r.answer);
+  const board = $("board");
+  board.innerHTML = "";
+  for (let row = 0; row < MAX_TRIES; row++) {
+    const rowEl = document.createElement("div");
+    rowEl.className = "row";
+    for (let i = 0; i < letters.length; i++) {
+      const t = document.createElement("div");
+      t.className = "tile";
+      rowEl.appendChild(t);
+      if (gaps.has(i)) { const g = document.createElement("div"); g.className = "gap"; rowEl.appendChild(g); }
+    }
+    board.appendChild(rowEl);
+  }
+  // Replay saved guesses without animation
+  state.guesses.forEach((g, row) => paintRow(row, g, score(g, letters), false));
+}
+
+function rowTiles(row) { return [...$("board").children[row].querySelectorAll(".tile")]; }
+
+function paintRow(row, guess, res, animate) {
+  const tiles = rowTiles(row);
+  return new Promise(done => {
+    tiles.forEach((t, i) => {
+      t.textContent = guess[i];
+      const apply = () => { t.classList.remove("filled"); t.classList.add(res[i]); };
+      if (!animate) { apply(); return; }
+      setTimeout(() => {
+        t.classList.add("flip");
+        setTimeout(apply, 250);
+      }, i * 280);
+    });
+    updateKeys();
+    if (!animate) return done();
+    setTimeout(done, tiles.length * 280 + 350);
+  });
+}
+
+function updateKeys() {
+  const { letters } = parseAnswer(ROUNDS[state.round].answer);
+  const rank = { absent: 1, present: 2, correct: 3 };
+  const best = {};
+  state.guesses.forEach(g => score(g, letters).forEach((c, i) => {
+    if (!best[g[i]] || rank[c] > rank[best[g[i]]]) best[g[i]] = c;
+  }));
+  document.querySelectorAll(".key[data-k]").forEach(k => {
+    k.classList.remove("correct", "present", "absent");
+    const c = best[k.dataset.k];
+    if (c) k.classList.add(c);
+  });
+}
+
+function drawCurrent() {
+  const row = state.guesses.length;
+  if (row >= MAX_TRIES) return;
+  rowTiles(row).forEach((t, i) => {
+    const ch = current[i] || "";
+    if (t.textContent !== ch) {
+      t.textContent = ch;
+      t.classList.toggle("filled", !!ch);
+    }
+  });
+}
+
+let msgTimer;
+function say(text) {
+  $("msg").textContent = text; $("msg").style.opacity = 1;
+  clearTimeout(msgTimer);
+  msgTimer = setTimeout(() => { $("msg").style.opacity = 0; }, 1800);
+}
+
+function renderRound() {
+  const r = ROUNDS[state.round];
+  $("progress").textContent = `Question ${state.round + 1} of ${ROUNDS.length}`;
+  $("question").textContent = r.question;
+  $("dots").innerHTML = ROUNDS.map((_, i) =>
+    `<span class="dot ${i < state.round ? "done" : i === state.round ? "now" : ""}"></span>`).join("");
+  current = "";
+  buildBoard();
+  sizeBoard();
+  updateKeys();
+  preloadMedia();
+  if (state.pendingOverlay) {
+    const solved = state.results[state.round] && state.results[state.round].solved;
+    showOverlay(solved);
+  }
+}
+
+function press(k) {
+  if (busy || $("final").style.display === "flex") return;
+  const { letters } = parseAnswer(ROUNDS[state.round].answer);
+  if (k === "ENTER") return submit();
+  if (k === "DEL") { current = current.slice(0, -1); drawCurrent(); return; }
+  if (/^[A-Z]$/.test(k) && current.length < letters.length) { current += k; drawCurrent(); }
+}
+
+async function submit() {
+  const { letters } = parseAnswer(ROUNDS[state.round].answer);
+  const row = state.guesses.length;
+  if (current.length < letters.length) {
+    const el = $("board").children[row];
+    el.classList.remove("shake"); void el.offsetWidth; el.classList.add("shake");
+    say("Not enough letters");
+    return;
+  }
+  busy = true;
+  const guess = current;
+  state.guesses.push(guess);
+  current = "";
+  const solved = guess === letters;
+  const outOfTries = state.guesses.length >= MAX_TRIES;
+  if (solved || outOfTries) {
+    state.results[state.round] = { solved, tries: state.guesses.length };
+    state.pendingOverlay = true;
+  }
+  save();
+  await paintRow(row, guess, score(guess, letters), true);
+  if (solved || outOfTries) showOverlay(solved);
+  else busy = false;
+}
+
+function showOverlay(solved) {
+  busy = true;
+  const r = ROUNDS[state.round];
+  const last = state.round === ROUNDS.length - 1;
+  const card = $("card");
+  card.innerHTML = "";
+  const h = document.createElement("h2");
+  h.textContent = solved ? ["You got it!", "Wonderful!", "Brilliant, Mommy!", "Yes! Perfect!", "Amazing!"][state.round % 5]
+                         : "So close! Lovely try.";
+  card.appendChild(h);
+
+  card.appendChild(makeMedia(r.animation, r.answer, r.sound !== false));
+
+  if (!solved) { const k = document.createElement("div"); k.className = "kind"; k.textContent = "The answer was"; card.appendChild(k); }
+  const a = document.createElement("div"); a.className = "answer"; a.textContent = parseAnswer(r.answer).display;
+  card.appendChild(a);
+
+  const b = document.createElement("button");
+  b.className = "btn"; b.textContent = last ? "See your results" : "Next";
+  b.onclick = nextRound;
+  card.appendChild(b);
+  $("overlay").classList.add("show");
+  setTimeout(() => b.focus(), 50);
+}
+
+const isVideo = f => /\.(mp4|webm|mov)$/i.test(f || "");
+
+// Start loading the current round's video early so it is ready when the word is solved.
+let preloaded = null; // { file, el }
+function preloadMedia() {
+  const f = ROUNDS[state.round] && ROUNDS[state.round].animation;
+  if (!isVideo(f)) { preloaded = null; return; }
+  if (preloaded && preloaded.file === f) return;
+  const v = document.createElement("video");
+  v.preload = "auto"; v.src = encodeURI(f);
+  v.playsInline = true; v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+  v.load();
+  preloaded = { file: f, el: v };
+}
+
+function makeMedia(file, answer, hasSound) {
+  if (!file) return celebration(answer);
+  if (isVideo(file)) {
+    const v = (preloaded && preloaded.file === file) ? preloaded.el : document.createElement("video");
+    preloaded = null;
+    v.className = "media";
+    if (!v.src) v.src = encodeURI(file);
+    v.loop = true; v.playsInline = true; v.controls = true; v.preload = "auto";
+    v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", "");
+    const wrap = document.createElement("div");
+    wrap.className = "vwrap";
+    wrap.appendChild(v);
+    v.onerror = () => wrap.replaceWith(celebration(answer));
+    const soundBtn = () => {
+      if (!hasSound || wrap.querySelector(".sound")) return;
+      const b = document.createElement("button");
+      b.className = "sound"; b.textContent = "\uD83D\uDD0A Tap for sound";
+      b.onclick = () => { v.muted = false; v.play().catch(() => {}); b.remove(); };
+      wrap.appendChild(b);
+    };
+    v.addEventListener("volumechange", () => { if (!v.muted) { const b = wrap.querySelector(".sound"); if (b) b.remove(); } });
+    setTimeout(() => {
+      v.muted = false;
+      const p = v.play();
+      if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => {}); soundBtn(); });
+    }, 0);
+    return wrap;
+  }
+  const img = document.createElement("img");
+  img.className = "media"; img.src = encodeURI(file); img.alt = answer;
+  img.onerror = () => img.replaceWith(celebration(answer));
+  return img;
+}
+
+// Built-in celebration: falling hearts and paw prints with big text
+function celebration(answer) {
+  const box = document.createElement("div");
+  box.className = "celebrate";
+  const t = document.createElement("div"); t.className = "big"; t.textContent = answer + "!";
+  box.appendChild(t);
+  const bits = ["\u2665", "\u2665", "\uD83D\uDC3E", "\u2764\uFE0F", "\uD83D\uDC3E"];
+  const spawn = () => {
+    if (!box.isConnected) return;
+    const s = document.createElement("span");
+    s.className = "fall";
+    s.textContent = bits[Math.floor(Math.random() * bits.length)];
+    s.style.left = Math.random() * 95 + "%";
+    s.style.fontSize = (18 + Math.random() * 22) + "px";
+    s.style.color = ["#e0577f", "#f48fb1", "#f06292"][Math.floor(Math.random() * 3)];
+    s.style.setProperty("--dist", "360px");
+    s.style.setProperty("--rot", (Math.random() * 120 - 60) + "deg");
+    s.style.animationDuration = (2 + Math.random() * 2) + "s";
+    s.addEventListener("animationend", () => s.remove());
+    box.appendChild(s);
+    setTimeout(spawn, 160);
+  };
+  setTimeout(spawn, 0);
+  return box;
+}
+
+function stopMedia() {
+  $("card").querySelectorAll("video").forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); });
+}
+
+function nextRound() {
+  stopMedia();
+  $("overlay").classList.remove("show");
+  $("card").innerHTML = "";
+  state.round++;
+  state.guesses = [];
+  state.pendingOverlay = false;
+  save();
+  busy = false;
+  if (state.round >= ROUNDS.length) showFinal();
+  else renderRound();
+}
+
+function showFinal() {
+  $("app").style.display = "none";
+  $("final").style.display = "flex";
+  $("summary").innerHTML = ROUNDS.map((r, i) => {
+    const res = state.results[i] || { solved: false, tries: MAX_TRIES };
+    const how = res.solved ? `solved in ${res.tries} ${res.tries === 1 ? "try" : "tries"} \u2665`
+                           : "revealed";
+    return `<li><b>${parseAnswer(r.answer).display}</b> \u2014 ${how}</li>`;
+  }).join("");
+}
+
+$("againBtn").onclick = () => {
+  localStorage.removeItem(STORE_KEY);
+  state = fresh(); save();
+  $("final").style.display = "none";
+  $("app").style.display = "flex";
+  busy = false;
+  renderRound();
+};
+
+// Keyboard
+function buildKeyboard() {
+  const rows = ["QWERTYUIOP", "ASDFGHJKL", "ENTER ZXCVBNM DEL"];
+  $("keyboard").innerHTML = "";
+  rows.forEach(r => {
+    const rowEl = document.createElement("div"); rowEl.className = "krow";
+    const keys = r.includes(" ") ? r.split(" ").flatMap(p => (p === "ENTER" || p === "DEL") ? [p] : p.split("")) : r.split("");
+    keys.forEach(k => {
+      const b = document.createElement("button");
+      b.className = "key" + (k.length > 1 ? " wide" : "");
+      b.textContent = k === "DEL" ? "Delete" : k === "ENTER" ? "Enter" : k;
+      if (k.length === 1) b.dataset.k = k;
+      b.addEventListener("click", e => { e.currentTarget.blur(); press(k); });
+      rowEl.appendChild(b);
+    });
+    $("keyboard").appendChild(rowEl);
+  });
+}
+
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($("overlay").classList.contains("show")) {
+    if (e.key === "Enter") { e.preventDefault(); nextRound(); }
+    return;
+  }
+  if (e.key === "Enter") { e.preventDefault(); press("ENTER"); }
+  else if (e.key === "Backspace") press("DEL");
+  else if (/^[a-zA-Z]$/.test(e.key)) press(e.key.toUpperCase());
+});
+
+window.addEventListener("resize", sizeBoard);
+if (window.ResizeObserver) new ResizeObserver(() => sizeBoard()).observe(document.documentElement);
+window.addEventListener("orientationchange", () => setTimeout(sizeBoard, 300));
+
+// Background hearts
+const pinks = ["#e0577f", "#f48fb1", "#ffb3c7", "#f06292", "#ffc1d3"];
+function spawnHeart() {
+  const h = document.createElement("span");
+  h.className = "heart"; h.textContent = "\u2665";
+  h.style.left = Math.random() * 100 + "vw";
+  h.style.fontSize = (14 + Math.random() * 20) + "px";
+  h.style.color = pinks[Math.floor(Math.random() * pinks.length)];
+  h.style.animationDuration = (8 + Math.random() * 5) + "s";
+  h.style.setProperty("--r0", (Math.random() * 30 - 15) + "deg");
+  h.style.setProperty("--r1", (Math.random() * 60 - 30) + "deg");
+  h.addEventListener("animationend", () => h.remove());
+  $("hearts").appendChild(h);
+}
+setInterval(spawnHeart, 1400);
+
+// Start
+buildKeyboard();
+state = load() || fresh();
+if (state.round >= ROUNDS.length) showFinal(); else renderRound();
+</script>
+</body>
+</html>
